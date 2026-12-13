@@ -483,11 +483,30 @@ ${catalogForPrompt()}`;
             const q = it.quantity > 1 ? ' x' + it.quantity : '';
             return `${it.name}${w} - ${fmtPrice(it.unitPrice)} RSD${q}`;
         }
+        // A receipt often prints the same product on several lines (or two lines
+        // match to the same catalog item). Collapse those into one line and let
+        // the quantity carry the count, instead of repeating the line.
+        function mergeLines(items) {
+            const out = [];
+            const seen = new Map();
+            items.forEach(it => {
+                const key = [it.name, it.weight || '', fmtPrice(it.unitPrice)].join('|');
+                const prev = seen.get(key);
+                if (prev) {
+                    prev.quantity += it.quantity;
+                } else {
+                    const copy = Object.assign({}, it);
+                    seen.set(key, copy);
+                    out.push(copy);
+                }
+            });
+            return out;
+        }
         function renderScan() {
             const matched = lastScan.filter(i => i.name);
             const unmatched = lastScan.filter(i => !i.name);
 
-            result.value = matched.map(fmtLine).join('\n');
+            result.value = mergeLines(matched).map(fmtLine).join('\n');
             resultCard.classList.toggle('hidden', matched.length === 0);
 
             unmatchedList.innerHTML = '';
